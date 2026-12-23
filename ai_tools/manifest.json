@@ -1,0 +1,10 @@
+{
+  "id": "com.example.aitools",
+  "name": "AI Tools",
+  "version": "1.0.0",
+  "description": "Savings coach, Budget Snap and smart receipt parsing: the app's AI tools screen rebuilt as an extension. Demo build with sample data.",
+  "publisher": "BuckMe Examples",
+  "entrypoint": "lib/main.dart",
+  "extensionApiVersion": 1,
+  "permissions": ["profile"]
+}
