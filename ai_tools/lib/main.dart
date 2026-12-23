@@ -2,14 +2,13 @@
 //
 // This is the UI of `lib/screens/ai_tools_screen.dart` (Savings coach,
 // Budget Snap, smart receipt parsing) re-created in interpreted Dart. It
-// renders the same three cards with the same layout and colors. It is a
-// demo build: the buttons produce sample data instead of calling the real
-// AI service, which is not reachable from the sandbox.
+// renders the same three cards with the same layout and colors. The coach
+// and the receipt parse are real: they run through the host's `hostAiChat`,
+// which asks the user's local chat model (the `ai` permission).
 //
 // What is different from the app screen:
-// - no ImagePicker / OCR: the "snap" and "parse" actions fill in sample
-//   receipt text and a parsed result;
-// - no AiService / NotificationService: the coach returns a sample tip;
+// - no ImagePicker / OCR: the "snap" and "parse" actions use sample text
+//   instead of a photo (the camera is not reachable from the sandbox);
 // - no AppData: "Add as expense" is not wired (no transactions permission
 //   in this build);
 // - AppTheme is not bridged, so the app colors are inlined as constants.
@@ -59,18 +58,25 @@ class _AiToolsScreenState extends State<AiToolsScreen> {
       _busy = true;
       _error = null;
     });
-    await Future<void>.delayed(const Duration(milliseconds: 600));
-    if (!mounted) return;
-    setState(() {
-      _coachTip = 'Sample tip: you spent the most on food this week. '
-          'Cooking twice at home could save about \$24 by Sunday.';
-      _busy = false;
-    });
-    await hostNotify(
-        title: 'Your weekly BuckMe tip',
-        body: _coachTip!.length > 180
-            ? '${_coachTip!.substring(0, 180)}…'
-            : _coachTip!);
+    try {
+      final tip = await hostAiChat(
+          'Give me one short weekly savings tip, with a concrete action I '
+          'can take today.');
+      if (!mounted) return;
+      setState(() {
+        _coachTip = tip;
+        _busy = false;
+      });
+      await hostNotify(
+          title: 'Your weekly BuckMe tip',
+          body: tip.length > 180 ? '${tip.substring(0, 180)}…' : tip);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e.toString().replaceFirst('Exception: ', '');
+        _busy = false;
+      });
+    }
   }
 
   Future<void> _snap() async {
@@ -78,16 +84,26 @@ class _AiToolsScreenState extends State<AiToolsScreen> {
       _busy = true;
       _error = null;
     });
-    await Future<void>.delayed(const Duration(milliseconds: 600));
-    if (!mounted) return;
-    const priceTag = 'Rice 2kg — \$6.49\nBeans 1kg — \$4.25\nTotal: \$10.74';
-    _snapText.text = priceTag;
-    setState(() {
-      _snapPlan = 'Sample plan: buy the rice now and the beans next week; '
-          'setting aside \$5.50 per week covers both by Friday. '
-          'Skipping one soda run covers the difference.';
-      _busy = false;
-    });
+    try {
+      // No camera in the sandbox: the sample price tag stands in for a
+      // photo. The plan itself is real, from the local model.
+      const priceTag = 'Rice 2kg — \$6.49\nBeans 1kg — \$4.25\nTotal: \$10.74';
+      _snapText.text = priceTag;
+      final plan = await hostAiChat(
+          'A price tag reads: $priceTag. Write a short savings plan to buy '
+          'these this week.');
+      if (!mounted) return;
+      setState(() {
+        _snapPlan = plan;
+        _busy = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e.toString().replaceFirst('Exception: ', '');
+        _busy = false;
+      });
+    }
   }
 
   Future<void> _parseReceipt() async {
@@ -95,26 +111,36 @@ class _AiToolsScreenState extends State<AiToolsScreen> {
       _busy = true;
       _error = null;
     });
-    await Future<void>.delayed(const Duration(milliseconds: 600));
-    if (!mounted) return;
-    const ocr = 'BELIZE FRESH MART\n'
-        '2x rice 2kg     12.98\n'
-        '1x beans 1kg     4.25\n'
-        'TOTAL           17.23\n'
-        '2026-12-23 14:05';
-    setState(() {
-      _ocrText = ocr;
-      _receipt = {
-        'merchant': 'Belize Fresh Mart',
-        'total': 17.23,
-        'category': 'food',
-        'items': [
-          {'name': 'rice 2kg', 'price': 12.98},
-          {'name': 'beans 1kg', 'price': 4.25},
-        ],
-      };
-      _busy = false;
-    });
+    try {
+      // No gallery in the sandbox: the sample receipt stands in for a photo.
+      // The parse itself is real, from the local model.
+      const ocr = 'BELIZE FRESH MART\n'
+          '2x rice 2kg     12.98\n'
+          '1x beans 1kg     4.25\n'
+          'TOTAL           17.23\n'
+          '2026-12-23 14:05';
+      final raw = await hostAiChat(
+          'Parse this receipt. Reply ONLY with a JSON object: '
+          '{"merchant": string, "total": number, "category": string, '
+          '"items": [{"name": string}]}. Categories: food, groceries, '
+          'transport, bills, shopping, other.\n\n$ocr');
+      final parsed = hostJsonDecode(raw);
+      if (parsed is! Map<String, dynamic>) {
+        throw Exception('The model did not return a JSON object.');
+      }
+      if (!mounted) return;
+      setState(() {
+        _ocrText = ocr;
+        _receipt = parsed;
+        _busy = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e.toString().replaceFirst('Exception: ', '');
+        _busy = false;
+      });
+    }
   }
 
   double? get _parsedTotal {
@@ -144,7 +170,7 @@ class _AiToolsScreenState extends State<AiToolsScreen> {
             ],
           ),
           const SizedBox(height: 6),
-          const Text('Sample build: demo data, no live model',
+          const Text('Runs on your local BytArch model',
               style: TextStyle(color: kTextMuted, fontSize: 12)),
           const SizedBox(height: 16),
 
