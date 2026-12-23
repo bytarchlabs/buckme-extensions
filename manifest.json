@@ -1,8 +1,8 @@
 {
   "id": "com.example.weather",
   "name": "Weather",
-  "version": "1.0.0",
-  "description": "A 7-day forecast for Belize City from Open-Meteo, with a weekly bar chart built from real Flutter widgets.",
+  "version": "1.1.0",
+  "description": "Stock-app style forecast for Belize City from Open-Meteo: gradient sky header, hourly strip, 7-day forecast bars, and a details grid.",
   "publisher": "BuckMe Examples",
   "entrypoint": "lib/main.dart",
   "extensionApiVersion": 1,
