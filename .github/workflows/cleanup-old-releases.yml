@@ -25,8 +25,8 @@ jobs:
           EXT: ${{ inputs.extension }}
         run: |
           set -euo pipefail
-          gh release list -R "$REPO" --limit 1000 --json tagName,createdAt \
-            --jq 'sort_by(.createdAt) | reverse | .[] | [.tagName, .createdAt] | @tsv' > releases.tsv
+          gh release list -R "$REPO" --limit 1000 --json tagName,publishedAt \
+            --jq 'sort_by(.publishedAt) | reverse | .[] | [.tagName, .publishedAt] | @tsv' > releases.tsv
 
           keep_one() {
             ext="$1"
