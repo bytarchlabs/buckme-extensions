@@ -1,0 +1,63 @@
+name: Cleanup old extension releases
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      extension:
+        description: "Extension id, e.g. com.bytarch.ai_chat (empty = every extension)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete older releases of the same extension
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name }}
+          EXT: ${{ inputs.extension }}
+        run: |
+          set -euo pipefail
+          gh release list -R "$REPO" --limit 1000 --json tagName,createdAt \
+            --jq 'sort_by(.createdAt) | reverse | .[] | [.tagName, .createdAt] | @tsv' > releases.tsv
+
+          keep_one() {
+            ext="$1"
+            kept=""
+            while IFS=$'\t' read -r tag _; do
+              [ -z "$tag" ] && continue
+              case "$tag" in
+                "$ext@"*) ;;
+                *) continue ;;
+              esac
+              if [ -z "$kept" ]; then
+                kept="$tag"
+                echo "keep    $tag"
+                continue
+              fi
+              echo "delete  $tag"
+              gh release delete "$tag" -R "$REPO" --yes --cleanup-tag || true
+            done < releases.tsv
+          }
+
+          if [ -n "${TAG:-}" ]; then
+            ext="${TAG%%@*}"
+            echo "cleaning older releases of $ext (triggered by $TAG)"
+            keep_one "$ext"
+          elif [ -n "${EXT:-}" ]; then
+            echo "cleaning older releases of $EXT"
+            keep_one "$EXT"
+          else
+            echo "no extension given - cleaning every extension"
+            awk -F'@' 'NF>1 {print $1}' releases.tsv | sort -u | while read -r ext; do
+              [ -z "$ext" ] && continue
+              keep_one "$ext"
+            done
+          fi
